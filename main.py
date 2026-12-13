@@ -2,6 +2,7 @@
 import sys
 import time
 import sqlite3
+import socket
 from pathlib import Path
 
 import psutil
@@ -9,10 +10,11 @@ import psutil
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout,
     QHBoxLayout, QLabel, QPushButton, QTableWidget,
-    QTableWidgetItem, QTabWidget, QHeaderView
+    QTableWidgetItem, QTabWidget, QHeaderView,
+    QSystemTrayIcon, QMenu, QStyle
 )
 from PySide6.QtCore import QTimer, Qt
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QFont, QAction
 
 
 DB_FILE = Path(__file__).with_name("netmonitor.db")
@@ -23,7 +25,15 @@ class NetMonitor(QMainWindow):
         super().__init__()
 
         self.setWindowTitle("NetMonitor")
-        self.resize(1150, 700)
+        self.resize(900, 550)
+
+        # Окно поверх остальных окон
+        self.setWindowFlags(
+            self.windowFlags()
+            | Qt.WindowType.WindowStaysOnTopHint
+        )
+
+        self.allow_exit = False
 
         self.previous = psutil.net_io_counters()
         self.last_time = time.time()
@@ -43,6 +53,7 @@ class NetMonitor(QMainWindow):
         self.db.commit()
 
         self.setup_ui()
+        self.setup_tray()
 
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.refresh)
@@ -53,20 +64,25 @@ class NetMonitor(QMainWindow):
     def setup_ui(self):
         central = QWidget()
         self.setCentralWidget(central)
+
         layout = QVBoxLayout(central)
 
         title = QLabel("NETMONITOR")
-        title.setFont(QFont("Arial", 23, QFont.Bold))
+        title.setFont(QFont("Arial", 20, QFont.Weight.Bold))
         layout.addWidget(title)
 
         stats = QHBoxLayout()
 
         self.download = QLabel("Загрузка: 0 KB/s")
         self.upload = QLabel("Отдача: 0 KB/s")
-        self.connections = QLabel("Соединений: 0")
+        self.connections = QLabel("Активных: 0")
 
-        for label in (self.download, self.upload, self.connections):
-            label.setFont(QFont("Arial", 12))
+        for label in (
+            self.download,
+            self.upload,
+            self.connections
+        ):
+            label.setFont(QFont("Arial", 11))
             stats.addWidget(label)
 
         layout.addLayout(stats)
@@ -82,12 +98,13 @@ class NetMonitor(QMainWindow):
             "Программа", "PID", "Удалённый IP",
             "Порт", "Протокол", "Состояние"
         ])
+
         self.table.horizontalHeader().setSectionResizeMode(
             QHeaderView.ResizeMode.Stretch
         )
-        page_layout.addWidget(self.table)
 
-        self.tabs.addTab(page, "Подключения")
+        page_layout.addWidget(self.table)
+        self.tabs.addTab(page, "Активные подключения")
 
         history_page = QWidget()
         history_layout = QVBoxLayout(history_page)
@@ -97,6 +114,7 @@ class NetMonitor(QMainWindow):
             "Время", "Программа", "PID",
             "IP", "Порт", "Протокол"
         ])
+
         self.history_table.horizontalHeader().setSectionResizeMode(
             QHeaderView.ResizeMode.Stretch
         )
@@ -109,7 +127,68 @@ class NetMonitor(QMainWindow):
 
         self.tabs.addTab(history_page, "История")
 
-        self.statusBar().showMessage("NetMonitor работает")
+        self.statusBar().showMessage(
+            "Работает. Закрытие окна отправляет программу в трей."
+        )
+
+    def setup_tray(self):
+        icon = self.style().standardIcon(
+            QStyle.StandardPixmap.SP_ComputerIcon
+        )
+
+        self.tray = QSystemTrayIcon(icon, self)
+        self.tray.setToolTip("NetMonitor")
+
+        menu = QMenu()
+
+        show_action = QAction("Открыть NetMonitor", self)
+        show_action.triggered.connect(self.show_window)
+        menu.addAction(show_action)
+
+        hide_action = QAction("Скрыть", self)
+        hide_action.triggered.connect(self.hide)
+        menu.addAction(hide_action)
+
+        menu.addSeparator()
+
+        exit_action = QAction("Полностью выйти", self)
+        exit_action.triggered.connect(self.exit_app)
+        menu.addAction(exit_action)
+
+        self.tray.setContextMenu(menu)
+        self.tray.activated.connect(self.tray_clicked)
+
+        self.tray.show()
+
+    def tray_clicked(self, reason):
+        if reason == QSystemTrayIcon.ActivationReason.DoubleClick:
+            self.show_window()
+
+    def show_window(self):
+        self.show()
+        self.raise_()
+        self.activateWindow()
+
+    def closeEvent(self, event):
+        if self.allow_exit:
+            event.accept()
+        else:
+            self.hide()
+            self.tray.showMessage(
+                "NetMonitor",
+                "Программа продолжает работать в фоне.",
+                QSystemTrayIcon.MessageIcon.Information,
+                2000
+            )
+            event.ignore()
+
+    def exit_app(self):
+        self.allow_exit = True
+        self.timer.stop()
+        self.tray.hide()
+        self.db.close()
+        self.close()
+        QApplication.quit()
 
     def refresh(self):
         now = time.time()
@@ -117,8 +196,12 @@ class NetMonitor(QMainWindow):
 
         current = psutil.net_io_counters()
 
-        down = max(0, current.bytes_recv - self.previous.bytes_recv)
-        up = max(0, current.bytes_sent - self.previous.bytes_sent)
+        down = max(
+            0, current.bytes_recv - self.previous.bytes_recv
+        )
+        up = max(
+            0, current.bytes_sent - self.previous.bytes_sent
+        )
 
         self.previous = current
         self.last_time = now
@@ -138,6 +221,20 @@ class NetMonitor(QMainWindow):
         rows = []
 
         for conn in connections:
+
+            # Только реально установленные TCP-соединения
+            if conn.type == socket.SOCK_STREAM:
+                if conn.status != psutil.CONN_ESTABLISHED:
+                    continue
+
+            # UDP не имеет состояния ESTABLISHED.
+            # Показываем UDP только при наличии удалённого адреса.
+            elif conn.type == socket.SOCK_DGRAM:
+                if not conn.raddr:
+                    continue
+            else:
+                continue
+
             if conn.pid is None:
                 continue
 
@@ -155,7 +252,13 @@ class NetMonitor(QMainWindow):
                 remote_port = conn.raddr.port
 
             protocol = (
-                "TCP" if conn.type == 1 else "UDP"
+                "TCP" if conn.type == socket.SOCK_STREAM else "UDP"
+            )
+
+            status = (
+                "ESTABLISHED"
+                if protocol == "TCP"
+                else "ACTIVE UDP"
             )
 
             rows.append((
@@ -164,11 +267,11 @@ class NetMonitor(QMainWindow):
                 remote_ip,
                 remote_port,
                 protocol,
-                conn.status
+                status
             ))
 
         self.connections.setText(
-            f"Соединений: {len(rows)}"
+            f"Активных: {len(rows)}"
         )
 
         self.table.setRowCount(len(rows))
@@ -209,16 +312,18 @@ class NetMonitor(QMainWindow):
         for row, values in enumerate(records):
             for col, value in enumerate(values):
                 self.history_table.setItem(
-                    row, col, QTableWidgetItem(str(value or ""))
+                    row, col,
+                    QTableWidgetItem(str(value or ""))
                 )
-
-    def closeEvent(self, event):
-        self.db.close()
-        event.accept()
 
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
+
+    # Закрытие окна не завершает приложение
+    app.setQuitOnLastWindowClosed(False)
+
     window = NetMonitor()
     window.show()
+
     sys.exit(app.exec())
