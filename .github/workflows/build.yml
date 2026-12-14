@@ -1,4 +1,3 @@
-
 name: Build NetMonitor EXE
 
 on:
@@ -7,15 +6,17 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: windows-latest
-
     steps:
-      - name: Download source
+      - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Install Python
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -25,12 +26,14 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Build EXE
+      - name: Build Windows executable
         run: |
           pyinstaller --noconfirm --clean --onefile --windowed --name NetMonitor main.py
 
-      - name: Upload EXE
+      - name: Upload executable
         uses: actions/upload-artifact@v4
         with:
           name: NetMonitor-Windows
           path: dist/NetMonitor.exe
+          if-no-files-found: error
+          retention-days: 14
