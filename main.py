@@ -37,7 +37,7 @@ def safe_process_info(proc):
         with proc.oneshot():
             return {
                 "pid": proc.pid,
-                "name": proc.name() or "Неизвестно",
+                "name": proc.name() or "Unknown",
                 "exe": proc.exe() or "",
                 "create_time": proc.create_time(),
             }
@@ -88,21 +88,22 @@ class SpeedGraph(QWidget):
 class ConnectionDialog(QDialog):
     def __init__(self, app_info, parent=None):
         super().__init__(parent)
-        self.setWindowTitle(f"Подключения: {app_info['name']}")
+        tr = parent.t if parent and hasattr(parent, "t") else (lambda key: key)
+        self.setWindowTitle(f"{tr('connections')}: {app_info['name']}")
         self.resize(760, 380)
         self.app_info = app_info
         layout = QVBoxLayout(self)
 
         summary = QLabel(
             f"{app_info['name']} | PID: {', '.join(map(str, app_info['pids']))} | "
-            f"Подключений: {len(app_info['connections'])}"
+            f"{tr('connections')}: {len(app_info['connections'])}"
         )
         summary.setWordWrap(True)
         layout.addWidget(summary)
 
         self.table = QTableWidget(0, 5)
         self.table.setHorizontalHeaderLabels(
-            ["PID", "Протокол", "Удалённый IP", "Порт", "Состояние"]
+            ["PID", tr("protocol"), tr("remote_ip"), tr("port"), tr("status")]
         )
         self.table.horizontalHeader().setSectionResizeMode(
             QHeaderView.ResizeMode.Stretch
@@ -120,8 +121,8 @@ class ConnectionDialog(QDialog):
         layout.addWidget(self.table)
 
         buttons = QHBoxLayout()
-        self.kill_one = QPushButton("Завершить выбранный PID")
-        self.kill_all = QPushButton("Завершить все экземпляры")
+        self.kill_one = QPushButton("Terminate selected PID" if parent and parent.lang == "en" else "Завершить выбранный PID")
+        self.kill_all = QPushButton("Terminate all instances" if parent and parent.lang == "en" else "Завершить все экземпляры")
         buttons.addWidget(self.kill_one)
         buttons.addWidget(self.kill_all)
         layout.addLayout(buttons)
@@ -131,6 +132,83 @@ class ConnectionDialog(QDialog):
         layout.addWidget(close)
 
 
+
+LANG = {
+    "ru": {
+        "language": "Язык / Language", "russian": "Русский", "english": "English",
+        "compact": "Компактный вид", "full": "Полное окно", "download": "Загрузка", "upload": "Отдача",
+        "apps_count": "Приложений", "connections_count": "Подключений", "apps": "Приложения",
+        "history": "История", "settings": "Настройки", "refresh_history": "Обновить историю",
+        "always_top": "Окно поверх остальных окон", "sound_enabled": "Звуковые предупреждения", "details": "Подробности подключений",
+        "terminate": "Завершить процесс", "app": "Приложение", "pids": "PID / экземпляры",
+        "connections": "Подключения", "file_check": "Проверка файла", "path": "Путь",
+        "time": "Время", "event": "Событие", "process": "Программа", "remote_ip": "Удалённый IP",
+        "port": "Порт", "protocol": "Протокол", "status": "Состояние", "signature_note": "Цвет относится только к проверке цифровой подписи файла: зелёный — подпись действительна, жёлтый — проверка не выполнена, красный — подпись не подтверждена. Красный цвет не означает автоматически, что программа является вирусом.",
+        "history_note": "История запуска и завершения ведётся с момента запуска NetMonitor. События до начала наблюдения восстановить нельзя.",
+        "settings_note": "Скорость загрузки и отдачи измеряется суммарно по компьютеру. Список приложений показывает соединения, но не скорость каждого процесса.",
+        "running": "Мониторинг запущен. Закрытие окна сворачивает программу в трей.",
+        "tray_running": "Программа продолжает работать в системном трее.", "open": "Открыть NetMonitor",
+        "exit": "Полностью выйти", "confirm_exit": "Полностью завершить NetMonitor?",
+        "alert_title": "Мне не нравится этот процесс", "alert_reason_miner": "Обнаружено имя, характерное для майнера",
+        "alert_reason_combo": "Высокая нагрузка CPU и соединение на типичном порту майнинг-пула",
+        "alert_reason_temp": "Высокая нагрузка CPU у программы из временной папки",
+        "risk_high": "Высокий риск", "risk_suspicious": "Подозрительная активность",
+        "monitor_started": "Наблюдение начато", "launch": "Запуск", "stop": "Завершение",
+        "not_signed": "Нет цифровой подписи", "valid_signature": "Подпись действительна",
+        "invalid_signature": "Подпись не подтверждена", "unknown_path": "Путь недоступен",
+        "not_checked": "Проверка только в Windows", "check_failed": "Не удалось проверить",
+        "access_denied": "Недостаточно прав для полного списка соединений. Запусти NetMonitor от имени администратора.",
+        "risk_disclaimer": "Предупреждения основаны на признаках и не являются доказательством заражения.",
+        "active_udp": "Активный UDP", "unknown": "Неизвестно", "no_path": "Путь недоступен",
+        "not_responding": "Процесс не отвечает", "force_kill": "{name} не завершился. Принудительно завершить?",
+        "already_stopped": "Процесс уже завершён", "already_stopped_msg": "Выбранный процесс уже не работает.",
+        "kill_error": "Ошибка завершения", "choose_pid": "Выбор PID", "choose_pid_msg": "Выбери строку подключения, чтобы определить PID.",
+        "all_instances": "все экземпляры",
+        "protected_title": "Защита процесса", "protected_msg": "Процесс {name} (PID {pid}) защищён от завершения.",
+        "need_admin": "Недостаточно прав", "need_admin_msg": "Windows запретила завершение. Запусти NetMonitor от имени администратора.",
+        "select_app": "Выбор приложения", "select_app_msg": "Сначала выбери приложение в таблице.",
+        "confirm": "Подтверждение", "confirm_kill": "Завершить {target} программы {name}? Несохранённые данные могут быть потеряны. Если это VPN/proxy, туннель отключится.",
+    },
+    "en": {
+        "language": "Language / Язык", "russian": "Русский", "english": "English",
+        "compact": "Compact view", "full": "Full window", "download": "Download", "upload": "Upload",
+        "apps_count": "Apps", "connections_count": "Connections", "apps": "Applications",
+        "history": "History", "settings": "Settings", "refresh_history": "Refresh history",
+        "always_top": "Always on top", "sound_enabled": "Sound alerts", "details": "Connection details",
+        "terminate": "Terminate process", "app": "Application", "pids": "PID / instances",
+        "connections": "Connections", "file_check": "File signature", "path": "Path",
+        "time": "Time", "event": "Event", "process": "Process", "remote_ip": "Remote IP",
+        "port": "Port", "protocol": "Protocol", "status": "Status", "signature_note": "Color refers only to the file's digital signature: green means valid, yellow means unchecked or unavailable, red means the signature is not verified. Red does not automatically mean malware.",
+        "history_note": "Process start and exit events are recorded from the moment NetMonitor starts. Earlier events cannot be recovered.",
+        "settings_note": "Download and upload rates are measured for the whole computer. The application list shows connections, not per-process bandwidth.",
+        "running": "Monitoring is active. Closing the window minimizes NetMonitor to the system tray.",
+        "tray_running": "NetMonitor is still running in the system tray.", "open": "Open NetMonitor",
+        "exit": "Exit completely", "confirm_exit": "Completely exit NetMonitor?",
+        "alert_title": "I don't like this process", "alert_reason_miner": "Process name matches a known cryptocurrency miner",
+        "alert_reason_combo": "High CPU usage combined with a connection to a common mining-pool port",
+        "alert_reason_temp": "High CPU usage by an executable in a temporary folder",
+        "risk_high": "High risk", "risk_suspicious": "Suspicious activity",
+        "monitor_started": "Monitoring started", "launch": "Started", "stop": "Stopped",
+        "not_signed": "Not digitally signed", "valid_signature": "Signature is valid",
+        "invalid_signature": "Signature not verified", "unknown_path": "Path unavailable",
+        "not_checked": "Signature check is available on Windows only", "check_failed": "Could not verify",
+        "access_denied": "Full connection list requires elevated permissions. Run NetMonitor as administrator.",
+        "risk_disclaimer": "Alerts are based on indicators and do not prove that a process is malware.",
+        "active_udp": "Active UDP", "unknown": "Unknown", "no_path": "Path unavailable",
+        "not_responding": "Process not responding", "force_kill": "{name} did not exit. Force termination?",
+        "already_stopped": "Process already stopped", "already_stopped_msg": "The selected process is no longer running.",
+        "kill_error": "Termination error", "choose_pid": "Select PID", "choose_pid_msg": "Select a connection row to identify the PID.",
+        "all_instances": "all instances",
+        "protected_title": "Process protection", "protected_msg": "Process {name} (PID {pid}) is protected from termination.",
+        "need_admin": "Insufficient permissions", "need_admin_msg": "Windows denied termination. Run NetMonitor as administrator.",
+        "select_app": "Select application", "select_app_msg": "Select an application in the table first.",
+        "confirm": "Confirmation", "confirm_kill": "Terminate {target} of {name}? Unsaved data may be lost. If this is a VPN/proxy, the tunnel will disconnect.",
+    }
+}
+
+MINER_NAMES = {"xmrig", "xmrig.exe", "lolminer", "lolminer.exe", "phoenixminer", "phoenixminer.exe", "nbminer", "nbminer.exe", "t-rex", "t-rex.exe", "gminer", "gminer.exe", "teamredminer", "teamredminer.exe", "minerd", "minerd.exe", "nanominer", "nanominer.exe"}
+MINING_PORTS = {3333, 4444, 5555, 7777, 14444, 14433, 9999, 3256}
+
 class NetMonitor(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -139,9 +217,19 @@ class NetMonitor(QMainWindow):
         self.setWindowFlags(self.windowFlags() | Qt.WindowType.WindowStaysOnTopHint)
 
         self.settings = QSettings("NetMonitor", "NetMonitor")
+        self.lang = self.settings.value("language", "ru")
+        if self.lang not in LANG:
+            self.lang = "ru"
+        self.cpu_high_counts = defaultdict(int)
+        self.alerted_processes = set()
+        self.last_alert_at = {}
+        self.connection_access_denied = False
+        self.sound_enabled = self.settings.value("sound_enabled", True, type=bool)
         self.allow_exit = False
         self.compact = False
         self.previous_io = psutil.net_io_counters()
+        self.last_down_text = "0 Б/с"
+        self.last_up_text = "0 Б/с"
         self.last_io_time = time.monotonic()
         self.current_processes = {}
         self.row_data = []
@@ -150,6 +238,7 @@ class NetMonitor(QMainWindow):
 
         self.db = self.open_database()
         self.build_ui()
+        self.build_language_menu()
         self.build_tray()
         self.restore_window()
 
@@ -157,6 +246,58 @@ class NetMonitor(QMainWindow):
         self.timer.timeout.connect(self.refresh)
         self.timer.start(POLL_MS)
         self.refresh()
+        self.load_history()
+
+    def t(self, key):
+        return LANG[self.lang].get(key, key)
+
+    def set_language(self, language):
+        if language not in LANG:
+            return
+        self.lang = language
+        self.settings.setValue("language", language)
+        self.retranslate_ui()
+        self.load_history()
+
+    def build_language_menu(self):
+        menu = self.menuBar().addMenu(self.t("language"))
+        self.language_menu = menu
+        self.ru_action = QAction("Русский", self, checkable=True)
+        self.en_action = QAction("English", self, checkable=True)
+        self.ru_action.triggered.connect(lambda: self.set_language("ru"))
+        self.en_action.triggered.connect(lambda: self.set_language("en"))
+        menu.addAction(self.ru_action)
+        menu.addAction(self.en_action)
+        self.retranslate_ui()
+
+    def retranslate_ui(self):
+        if not hasattr(self, "tabs"):
+            return
+        self.language_menu.setTitle(self.t("language"))
+        self.ru_action.setChecked(self.lang == "ru")
+        self.en_action.setChecked(self.lang == "en")
+        self.compact_button.setText(self.t("full") if self.compact else self.t("compact"))
+        self.tabs.setTabText(0, self.t("apps"))
+        self.tabs.setTabText(1, self.t("history"))
+        self.tabs.setTabText(2, self.t("settings"))
+        self.apps_table.setHorizontalHeaderLabels([self.t("app"), self.t("pids"), self.t("connections"), self.t("file_check"), self.t("path")])
+        self.history_table.setHorizontalHeaderLabels([self.t("time"), self.t("event"), self.t("process"), "PID", self.t("path")])
+        self.note_label.setText(self.t("signature_note"))
+        self.history_note.setText(self.t("history_note"))
+        self.top_checkbox.setText(self.t("always_top"))
+        self.sound_checkbox.setText(self.t("sound_enabled"))
+        self.settings_note.setText(self.t("settings_note") + " " + self.t("risk_disclaimer"))
+        self.history_button.setText(self.t("refresh_history"))
+        self.details_button.setText(self.t("details"))
+        self.kill_button.setText(self.t("terminate"))
+        self.statusBar().showMessage(self.t("running"))
+        self.download_label.setText("↓ " + self.t("download") + ": " + self.last_down_text)
+        self.upload_label.setText("↑ " + self.t("upload") + ": " + self.last_up_text)
+        self.tray.setToolTip("NetMonitor") if hasattr(self, "tray") else None
+        if hasattr(self, "show_action"):
+            self.show_action.setText(self.t("open"))
+            self.compact_action.setText(self.t("compact"))
+            self.exit_action.setText(self.t("exit"))
 
     def open_database(self):
         DB_FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -172,7 +313,35 @@ class NetMonitor(QMainWindow):
                 create_time REAL
             )
         """)
+        db.execute("CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT)")
         db.commit()
+        # Import legacy connection history only once.
+        migrated = db.execute("SELECT value FROM app_meta WHERE key='legacy_history_migrated'").fetchone()
+        legacy_db = Path(__file__).with_name("netmonitor.db")
+        if not migrated and legacy_db.exists() and legacy_db.resolve() != DB_FILE.resolve():
+            try:
+                old = sqlite3.connect(legacy_db)
+                tables = {row[0] for row in old.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                ).fetchall()}
+                if "history" in tables:
+                    old_rows = old.execute(
+                        "SELECT timestamp, process, pid, remote_ip, port, protocol FROM history"
+                    ).fetchall()
+                    for stamp, process, pid, ip, port, protocol in old_rows:
+                        db.execute(
+                            "INSERT INTO process_events(event_time,event,process,pid,exe_path,create_time) VALUES(?,?,?,?,?,?)",
+                            (stamp or datetime.now().astimezone().isoformat(timespec="seconds"),
+                             "Сетевое соединение / Network connection",
+                             f"{process or 'Unknown'} → {ip or ''}:{port or ''} ({protocol or ''})",
+                             pid, "", None)
+                        )
+                    db.commit()
+                old.close()
+                db.execute("INSERT OR REPLACE INTO app_meta(key,value) VALUES('legacy_history_migrated','1')")
+                db.commit()
+            except (sqlite3.Error, OSError):
+                pass
         return db
 
     def build_ui(self):
@@ -213,6 +382,7 @@ class NetMonitor(QMainWindow):
             "Красный цвет не означает автоматически, что программа является вирусом."
         )
         note.setWordWrap(True)
+        self.note_label = note
         active_layout.addWidget(note)
 
         self.apps_table = QTableWidget(0, 5)
@@ -229,8 +399,10 @@ class NetMonitor(QMainWindow):
 
         actions = QHBoxLayout()
         details = QPushButton("Подробности подключений")
+        self.details_button = details
         details.clicked.connect(self.show_selected_details)
         kill = QPushButton("Завершить процесс")
+        self.kill_button = kill
         kill.clicked.connect(self.kill_selected_process)
         actions.addWidget(details)
         actions.addWidget(kill)
@@ -244,6 +416,7 @@ class NetMonitor(QMainWindow):
             "События, произошедшие до начала наблюдения, восстановить нельзя."
         )
         history_note.setWordWrap(True)
+        self.history_note = history_note
         history_layout.addWidget(history_note)
         self.history_table = QTableWidget(0, 5)
         self.history_table.setHorizontalHeaderLabels(
@@ -254,6 +427,7 @@ class NetMonitor(QMainWindow):
         )
         history_layout.addWidget(self.history_table)
         reload_history = QPushButton("Обновить историю")
+        self.history_button = reload_history
         reload_history.clicked.connect(self.load_history)
         history_layout.addWidget(reload_history)
         self.tabs.addTab(history_page, "История")
@@ -264,12 +438,17 @@ class NetMonitor(QMainWindow):
         self.top_checkbox.setChecked(True)
         self.top_checkbox.stateChanged.connect(self.set_always_on_top)
         settings_layout.addWidget(self.top_checkbox)
+        self.sound_checkbox = QCheckBox("Звуковые предупреждения")
+        self.sound_checkbox.setChecked(self.sound_enabled)
+        self.sound_checkbox.stateChanged.connect(self.set_sound_enabled)
+        settings_layout.addWidget(self.sound_checkbox)
         info = QLabel(
             "Скорость загрузки и отдачи измеряется суммарно по компьютеру. "
             "Список приложений показывает соединения, но не скорость каждого процесса. "
             "Для per-app скорости нужен отдельный механизм Windows (ETW/WFP)."
         )
         info.setWordWrap(True)
+        self.settings_note = info
         settings_layout.addWidget(info)
         settings_layout.addStretch()
         self.tabs.addTab(settings_page, "Настройки")
@@ -282,21 +461,25 @@ class NetMonitor(QMainWindow):
         menu = QMenu()
 
         show_action = QAction("Открыть NetMonitor", self)
+        self.show_action = show_action
         show_action.triggered.connect(self.show_window)
         menu.addAction(show_action)
 
         compact_action = QAction("Компактный вид", self)
+        self.compact_action = compact_action
         compact_action.triggered.connect(self.toggle_compact)
         menu.addAction(compact_action)
 
         menu.addSeparator()
         exit_action = QAction("Полностью выйти", self)
+        self.exit_action = exit_action
         exit_action.triggered.connect(self.exit_app)
         menu.addAction(exit_action)
 
         self.tray.setContextMenu(menu)
         self.tray.activated.connect(self.tray_clicked)
         self.tray.show()
+        self.retranslate_ui()
 
     def restore_window(self):
         size = self.settings.value("size")
@@ -316,18 +499,22 @@ class NetMonitor(QMainWindow):
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, enabled)
         self.show()
 
+    def set_sound_enabled(self, state):
+        self.sound_enabled = state == Qt.CheckState.Checked.value
+        self.settings.setValue("sound_enabled", self.sound_enabled)
+
     def toggle_compact(self):
         self.compact = not self.compact
         if self.compact:
             self.tabs.hide()
             self.graph.setMaximumHeight(65)
             self.resize(390, 235)
-            self.compact_button.setText("Полное окно")
+            self.compact_button.setText(self.t("full"))
         else:
             self.tabs.show()
             self.graph.setMaximumHeight(16777215)
             self.resize(1050, 680)
-            self.compact_button.setText("Компактный вид")
+            self.compact_button.setText(self.t("compact"))
         self.save_window()
 
     def tray_clicked(self, reason):
@@ -354,7 +541,7 @@ class NetMonitor(QMainWindow):
 
     def exit_app(self):
         answer = QMessageBox.question(
-            self, "Выход", "Полностью завершить NetMonitor?",
+            self, self.t("exit"), self.t("confirm_exit"),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No
         )
@@ -380,12 +567,13 @@ class NetMonitor(QMainWindow):
             old_keys = set(self.current_processes)
             new_keys = set(found)
             for key in new_keys - old_keys:
-                self.log_event("Запуск", found[key])
+                self.log_event(self.t("launch"), found[key])
             for key in old_keys - new_keys:
-                self.log_event("Завершение", self.current_processes[key])
+                self.log_event(self.t("stop"), self.current_processes[key])
         else:
             # Первый снимок — базовый. Уже работающие процессы не записываем как новые запуски.
             self.baseline_ready = True
+            self.log_event(self.t("monitor_started"), {"name": APP_NAME, "pid": os.getpid(), "exe": "", "create_time": time.time()})
         self.current_processes = found
 
     def log_event(self, event, info):
@@ -400,6 +588,8 @@ class NetMonitor(QMainWindow):
                 )
             )
             self.db.commit()
+            if hasattr(self, "history_table"):
+                self.load_history()
         except sqlite3.Error:
             pass
 
@@ -420,6 +610,7 @@ class NetMonitor(QMainWindow):
             connections = psutil.net_connections(kind="inet")
         except (psutil.AccessDenied, OSError):
             connections = []
+            self.connection_access_denied = True
 
         pid_info = {}
         for key, info in self.current_processes.items():
@@ -438,7 +629,7 @@ class NetMonitor(QMainWindow):
                 if not conn.raddr:
                     continue
                 protocol = "UDP"
-                status = "Активный UDP"
+                status = self.t("active_udp")
             else:
                 continue
 
@@ -465,11 +656,11 @@ class NetMonitor(QMainWindow):
 
     def trust_label(self, exe):
         if not exe:
-            return "Путь недоступен", "unknown"
+            return self.t("unknown_path"), "unknown"
         if exe in self.trust_cache:
             return self.trust_cache[exe]
         if not sys.platform.startswith("win"):
-            result = ("Проверка только в Windows", "unknown")
+            result = (self.t("not_checked"), "unknown")
             self.trust_cache[exe] = result
             return result
 
@@ -488,15 +679,15 @@ class NetMonitor(QMainWindow):
             )
             output = (completed.stdout or "").strip()
             if output == "VALID":
-                result = ("Подпись действительна", "good")
+                result = (self.t("valid_signature"), "good")
             elif output == "UNSIGNED":
-                result = ("Нет цифровой подписи", "unknown")
+                result = (self.t("not_signed"), "unknown")
             elif output == "INVALID":
-                result = ("Подпись не подтверждена", "bad")
+                result = (self.t("invalid_signature"), "bad")
             else:
-                result = ("Не удалось проверить", "unknown")
+                result = (self.t("check_failed"), "unknown")
         except Exception:
-            result = ("Не удалось проверить", "unknown")
+            result = (self.t("check_failed"), "unknown")
         self.trust_cache[exe] = result
         return result
 
@@ -509,16 +700,21 @@ class NetMonitor(QMainWindow):
         self.previous_io = current_io
         self.last_io_time = now
 
-        self.download_label.setText("↓ " + format_speed(down))
-        self.upload_label.setText("↑ " + format_speed(up))
+        self.last_down_text = format_speed(down)
+        self.last_up_text = format_speed(up)
+        self.download_label.setText("↓ " + self.t("download") + ": " + self.last_down_text)
+        self.upload_label.setText("↑ " + self.t("upload") + ": " + self.last_up_text)
         self.graph.add_sample(down + up)
 
         self.scan_processes()
         grouped = self.collect_connections()
         total_connections = sum(len(items) for items in grouped.values())
         self.count_label.setText(
-            f"Приложений: {len(grouped)} | Подключений: {total_connections}"
+            f"{self.t('apps_count')}: {len(grouped)} | {self.t('connections_count')}: {total_connections}"
         )
+        self.check_suspicious_activity(grouped)
+        if self.connection_access_denied:
+            self.statusBar().showMessage(self.t("access_denied"))
 
         self.row_data = []
         self.apps_table.setRowCount(len(grouped))
@@ -530,7 +726,7 @@ class NetMonitor(QMainWindow):
             trust_text, trust_status = self.trust_label(exe)
             values = [
                 name, ", ".join(map(str, pids)), len(conns),
-                trust_text, exe or "Путь недоступен"
+                trust_text, exe or self.t("no_path")
             ]
             for col, value in enumerate(values):
                 cell = QTableWidgetItem(str(value))
@@ -550,6 +746,47 @@ class NetMonitor(QMainWindow):
                 "name": name, "exe": exe, "pids": pids,
                 "connections": conns
             })
+
+    def check_suspicious_activity(self, grouped):
+        """Heuristic alerts only. A match is a warning, not a malware verdict."""
+        now = time.monotonic()
+        for (name, exe), conns in grouped.items():
+            base = (name or "").lower()
+            pids = sorted({item["pid"] for item in conns})
+            ports = {int(item["port"]) for item in conns if str(item["port"]).isdigit()}
+            for pid in pids:
+                proc_key = (pid, round(next((v["create_time"] for v in self.current_processes.values() if v["pid"] == pid), 0), 2))
+                reason = None
+                severity = self.t("risk_suspicious")
+                if base in MINER_NAMES or Path(base).stem in {Path(x).stem for x in MINER_NAMES}:
+                    reason = self.t("alert_reason_miner")
+                    severity = self.t("risk_high")
+                else:
+                    try:
+                        proc = psutil.Process(pid)
+                        cpu = proc.cpu_percent(interval=None)
+                        self.cpu_high_counts[proc_key] = self.cpu_high_counts[proc_key] + 1 if cpu >= 70 else 0
+                        path_lower = (exe or "").lower()
+                        in_temp = any(token in path_lower for token in ("\\temp\\", "/tmp/", "\\appdata\\local\\temp\\"))
+                        if self.cpu_high_counts[proc_key] >= 3 and ports.intersection(MINING_PORTS):
+                            reason = self.t("alert_reason_combo")
+                        elif self.cpu_high_counts[proc_key] >= 5 and in_temp:
+                            reason = self.t("alert_reason_temp")
+                    except (psutil.NoSuchProcess, psutil.AccessDenied, OSError):
+                        continue
+                if reason and proc_key not in self.alerted_processes and now - self.last_alert_at.get(pid, 0) > 60:
+                    self.alerted_processes.add(proc_key)
+                    self.last_alert_at[pid] = now
+                    info = next((v for v in self.current_processes.values() if v["pid"] == pid), {"name": name, "pid": pid, "exe": exe})
+                    self.log_event(severity + ": " + reason, info)
+                    if self.sound_enabled:
+                        QApplication.beep()
+                    if hasattr(self, "tray"):
+                        self.tray.showMessage(
+                            self.t("alert_title"),
+                            f"{severity}: {name} (PID {pid})\n{reason}\n{self.t('risk_disclaimer')}",
+                            QSystemTrayIcon.MessageIcon.Warning, 9000
+                        )
 
     def selected_app(self):
         row = self.apps_table.currentRow()
@@ -582,8 +819,8 @@ class NetMonitor(QMainWindow):
     def terminate_pid(self, pid, info):
         if self.is_protected(info):
             QMessageBox.warning(
-                self, "Защита процесса",
-                f"Процесс {info.get('name')} (PID {pid}) защищён от завершения."
+                self, self.t("protected_title"),
+                self.t("protected_msg").format(name=info.get('name'), pid=pid)
             )
             return
         try:
@@ -593,8 +830,8 @@ class NetMonitor(QMainWindow):
                 proc.wait(timeout=3)
             except psutil.TimeoutExpired:
                 answer = QMessageBox.question(
-                    self, "Процесс не отвечает",
-                    f"{info.get('name')} не завершился. Принудительно завершить?",
+                    self, self.t("not_responding"),
+                    self.t("force_kill").format(name=info.get('name')),
                     QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
                 )
                 if answer == QMessageBox.StandardButton.Yes:
@@ -603,15 +840,14 @@ class NetMonitor(QMainWindow):
                     return
         except psutil.AccessDenied:
             QMessageBox.warning(
-                self, "Недостаточно прав",
-                "Windows запретила завершение. Попробуй запустить NetMonitor от имени администратора."
+                self, self.t("need_admin"), self.t("need_admin_msg")
             )
         except (psutil.NoSuchProcess, psutil.ZombieProcess):
             QMessageBox.information(
-                self, "Процесс уже завершён", "Выбранный процесс уже не работает."
+                self, self.t("already_stopped"), self.t("already_stopped_msg")
             )
         except Exception as exc:
-            QMessageBox.warning(self, "Ошибка завершения", str(exc))
+            QMessageBox.warning(self, self.t("kill_error"), str(exc))
 
     def kill_from_dialog(self, dialog, app, all_instances):
         if all_instances:
@@ -620,17 +856,15 @@ class NetMonitor(QMainWindow):
             selected_row = dialog.table.currentRow()
             if selected_row < 0:
                 QMessageBox.information(
-                    dialog, "Выбор PID",
-                    "Выбери строку подключения, чтобы определить PID."
+                    dialog, self.t("choose_pid"), self.t("choose_pid_msg")
                 )
                 return
             pids = [int(dialog.table.item(selected_row, 0).text())]
 
-        target = "все экземпляры" if all_instances else f"PID {pids[0]}"
+        target = self.t("all_instances") if all_instances else f"PID {pids[0]}"
         answer = QMessageBox.question(
-            dialog, "Подтверждение",
-            f"Завершить {target} программы {app['name']}?\n"
-            "Несохранённые данные могут быть потеряны. Если это VPN/proxy, туннель отключится.",
+            dialog, self.t("confirm"),
+            self.t("confirm_kill").format(target=target, name=app['name']),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No
         )
@@ -651,7 +885,7 @@ class NetMonitor(QMainWindow):
         app = self.selected_app()
         if not app:
             QMessageBox.information(
-                self, "Выбор приложения", "Сначала выбери приложение в таблице."
+                self, self.t("select_app"), self.t("select_app_msg")
             )
             return
         self.open_connection_dialog(app)
